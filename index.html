@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BCM2 Calculator</title>
+<meta name="theme-color" content="#1c1c1c">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+  /* 8-shade greyscale: #f4f4f4 #e2e2e2 #c6c6c6 #a6a6a6 #868686 #646464 #404040 #1c1c1c */
+  * { box-sizing: border-box; image-rendering: pixelated; }
+  button, a { touch-action: manipulation; }
+  body { margin: 0; font-family: "Courier New", Courier, monospace; background: #e2e2e2; color: #1c1c1c; padding: 12px 0; }
+  .wrap { width: min(90vw, 331px); margin: 0 auto; }
+  h1 { font-size: 14px; margin: 0 0 8px; letter-spacing: 1px; }
+  .calc { background: #a6a6a6; border: 3px solid #1c1c1c; border-radius: 0; padding: 10px; box-shadow: 4px 4px 0 #1c1c1c; }
+  .brand { display: flex; justify-content: space-between; font-weight: 700; font-size: 10px; letter-spacing: 1px; padding: 0 2px 6px; }
+  .brand span:last-child { font-weight: 400; color: #404040; }
+  .screen { background: #e2e2e2; border: 2px solid #1c1c1c; border-radius: 0; padding: 6px 8px; min-height: 56px; font-family: "Courier New", Courier, monospace; }
+  .screen .mode { font-size: 9px; color: #646464; display: flex; justify-content: space-between; }
+  .screen .expr { font-size: 14px; min-height: 19px; word-break: break-all; }
+  .screen .res { font-size: 14px; min-height: 19px; text-align: right; word-break: break-all; }
+  .screen .res::before { content: "= "; color: #646464; }
+  .keys { margin-top: 9px; display: flex; flex-direction: column; gap: 5px; }
+  .krow { display: flex; gap: 5px; }
+  .krow button.key { flex: 1; min-width: 0; }
+  button.key { position: relative; border: 2px solid #1c1c1c; border-radius: 0; background: #404040; color: #f4f4f4; min-height: 33px; font-size: 12px; font-family: inherit; cursor: pointer; padding: 9px 1px 3px; box-shadow: 2px 2px 0 #1c1c1c; }
+  button.key:active { background: #1c1c1c; transform: translate(2px, 2px); box-shadow: none; }
+  button.key .sub { position: absolute; top: 2px; left: 0; right: 0; font-size: 8px; font-weight: 700; line-height: 1; color: #f4f4f4; text-align: center; }
+  button.key .sub.red { color: #1c1c1c; }
+  button.key.num { background: #646464; }
+  button.key.op { background: #404040; }
+  button.key.green { background: #1c1c1c; color: #f4f4f4; }
+  button.key.red { background: #868686; color: #1c1c1c; }
+  button.key.shift-on { outline: 3px solid #f4f4f4; }
+  button.key.alpha-on { outline: 3px solid #868686; }
+  .sms { background: #f4f4f4; border: 2px solid #1c1c1c; border-radius: 0; padding: 9px; box-shadow: 4px 4px 0 #646464; margin-bottom: 12px; }
+  .sms h2 { font-size: 12px; margin: 0 0 5px; letter-spacing: 1px; }
+  .sms pre { background: #e2e2e2; border: 2px solid #1c1c1c; border-radius: 0; padding: 8px; font-size: 12px; white-space: pre-wrap; word-break: break-all; margin: 0 0 8px; min-height: 34px; font-family: "Courier New", Courier, monospace; }
+  .sms pre.bad { background: #1c1c1c; color: #f4f4f4; }
+  .sms .hint { font-size: 10px; min-height: 14px; margin-top: 6px; }
+  .sms .row { display: flex; gap: 6px; }
+  .sms button, .sms a { flex: 1; text-align: center; border: 2px solid #1c1c1c; border-radius: 0; background: #404040; color: #f4f4f4; padding: 7px 4px; font-size: 11px; text-decoration: none; cursor: pointer; font-family: inherit; box-shadow: 2px 2px 0 #1c1c1c; }
+  .sms a { background: #1c1c1c; }
+  .note { font-size: 10px; color: #646464; margin-top: 12px; line-height: 1.6; }
+  .toast { text-align: center; color: #1c1c1c; font-size: 10px; min-height: 14px; margin-top: 6px; }
+  .formulas { background: #f4f4f4; border: 2px solid #1c1c1c; border-radius: 0; padding: 10px; box-shadow: 4px 4px 0 #646464; margin-top: 12px; }
+  .formulas h2 { font-size: 12px; margin: 0 0 5px; letter-spacing: 1px; }
+  .formulas .fintro { font-size: 10px; color: #646464; line-height: 1.6; margin: 0 0 8px; }
+  .formulas select { width: 100%; font-family: inherit; font-size: 12px; padding: 7px; border: 2px solid #1c1c1c; border-radius: 0; background: #e2e2e2; color: #1c1c1c; margin-bottom: 8px; }
+  .fcard { border-top: 2px solid #1c1c1c; padding-top: 8px; }
+  .fcard h3 { font-size: 12px; margin: 0 0 4px; }
+  .fcard .fformula { font-size: 13px; background: #e2e2e2; border: 2px solid #1c1c1c; padding: 8px; margin: 0 0 8px; word-break: break-word; }
+  .fcard p { font-size: 11px; line-height: 1.6; margin: 0 0 8px; }
+  .fstep { border: 2px solid #1c1c1c; background: #e2e2e2; padding: 8px; margin: 0 0 8px; }
+  .fstep .flabel { font-size: 11px; font-weight: 700; margin-bottom: 6px; }
+  .fkeys { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+  .fkey { display: inline-block; border: 2px solid #1c1c1c; background: #404040; color: #f4f4f4; font-size: 11px; padding: 3px 6px; box-shadow: 2px 2px 0 #1c1c1c; }
+  .fkey.shift { background: #868686; color: #1c1c1c; }
+  .fkey.eq { background: #1c1c1c; }
+  .fstep .fans { font-size: 11px; margin-bottom: 4px; }
+  .fstep .fsms { font-size: 10px; background: #f4f4f4; border: 1px solid #646464; padding: 6px; word-break: break-all; margin-bottom: 6px; }
+  .fstep button.tryit { width: 100%; border: 2px solid #1c1c1c; background: #1c1c1c; color: #f4f4f4; font-family: inherit; font-size: 11px; padding: 7px 4px; cursor: pointer; box-shadow: 2px 2px 0 #646464; }
+  .fstep button.tryit:active { transform: translate(2px, 2px); box-shadow: none; }
+  .ftip { font-size: 10px; color: #646464; line-height: 1.6; margin: 0 0 8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>BCM2 XTRA — SCIENTIFIC CALCULATOR</h1>
+
+  <div class="sms">
+    <h2>SMS TEXT</h2>
+    <pre id="smsOut">(nothing calculated yet)</pre>
+    <div class="hint" id="smsHint"></div>
+    <div class="row">
+      <button id="copySms" type="button">COPY SMS TEXT</button>
+      <a id="textIt" href="#">TEXT IT VIA SMS</a>
+    </div>
+  </div>
+
+  <div class="calc">
+    <div class="brand"><span>SCIENTIFIC</span><span>CALCULATOR</span></div>
+    <div class="screen">
+      <div class="mode"><span id="modeLine">DEG</span><span id="flagLine"></span></div>
+      <div class="expr" id="exprLine">&nbsp;</div>
+      <div class="res" id="resLine"></div>
+    </div>
+    <div class="keys" id="keys"></div>
+    <div class="toast" id="toast"></div>
+  </div>
+
+  <p class="note">HOW IT WORKS: type a sum and it appears above as plain ASCII / Unicode text straight away, ready to send by SMS — even before you press =. If the sum is not finished or cannot be calculated, the box turns dark and says what is missing. Fractions, roots and powers are written out, e.g. (2*sqrt(3))/3 + 6/(3*sqrt(3)). Send it to AI or to another person — no picture, no attachment, just text.</p>
+  <p class="note">v1 SCOPE: + − × ÷, powers, roots, fractions (a/b/c), log, ln, sin / cos / tan and inverses, hyperbolic, %, factorial, EXP (×10^), Ans, memory M+ / M−, variables A–F with STO / RCL, DEG / RAD / GRAD, formula memory with FMLA / Prog. SHIFT gives the second function; ALPHA + 1–6 gives A–F. SHIFT+AC (KAC) clears the A–F variables; SHIFT+MR clears the M memory. Live SMS preview with error hints is in v1. Handwriting input is not in v1.</p>
+
+  <div class="formulas">
+    <h2>EXAM FORMULAS</h2>
+    <p class="fintro">Pick a formula. Each one shows what the letters mean, the exact keys to press, and a worked example. Press TRY IT to load the example into the calculator — then press = to see the answer. The calculator also shows whole answers as fractions, e.g. 3 (3/1) — that is just 3 written as a fraction.</p>
+    <select id="formulaPick"></select>
+    <div id="formulaCard"></div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ---------- pure logic: safe to test in node ---------- */
+var DEG = 0, RAD = 1, GRAD = 2;
+var state = { expr: "", ans: 0, mem: 0, angle: DEG, shift: false, alpha: false, hyp: false, pending: null, history: [], histIdx: -1, formulas: [], formulaIdx: -1, vars: { A: 0, B: 0, C: 0, D: 0, E: 0, F: 0 } };
+
+function fact(n) {
+  if (n < 0 || Math.floor(n) !== n || n > 170) return NaN;
+  var r = 1; for (var i = 2; i <= n; i++) r *= i; return r;
+}
+function toFraction(x) {
+  if (!isFinite(x)) return String(x);
+  var neg = x < 0; x = Math.abs(x);
+  var bestN = 0, bestD = 1, bestErr = 1e9;
+  for (var d = 1; d <= 999; d++) {
+    var n = Math.round(x * d);
+    var err = Math.abs(x - n / d);
+    if (err < bestErr) { bestErr = err; bestN = n; bestD = d; }
+    if (err < 1e-12) break;
+  }
+  if (bestErr > 1e-9) return null;
+  return (neg ? "-" : "") + bestN + "/" + bestD;
+}
+function toJS(display) {
+  var s = display;
+  s = s.replace(/³√\(/g, "cbrt(").replace(/√\(/g, "sqrt(");
+  s = s.replace(/sin⁻¹\(/g, "asin(").replace(/cos⁻¹\(/g, "acos(").replace(/tan⁻¹\(/g, "atan(");
+  s = s.replace(/log\(/g, "lg(").replace(/ln\(/g, "ln(");
+  s = s.replace(/([0-9.)])²/g, "$1**2").replace(/([0-9.)])³/g, "$1**3").replace(/([0-9.)])⁻¹/g, "$1**(-1)");
+  s = s.replace(/π/g, "PI").replace(/×/g, "*").replace(/÷/g, "/").replace(/−/g, "-").replace(/\^/g, "**");
+  s = s.replace(/%/g, "/100");
+  var prev = "";
+  while (prev !== s) { prev = s; s = s.replace(/(\([^()]*\)|[0-9.]+)!/g, "fact($1)"); }
+  s = s.replace(/\b([A-F])\b/g, "V.$1");
+  s = s.replace(/([0-9.)])(?=(sqrt|cbrt|sin|cos|tan|asin|acos|atan|sinh|cosh|tanh|lg|ln|PI|Ans|V\.|\())/g, "$1*");
+  s = s.replace(/\)(?=[0-9.])/g, ")*");
+  return s;
+}
+function toSMS(display, result) {
+  var s = display;
+  s = s.replace(/³√\(/g, "cbrt(").replace(/√\(/g, "sqrt(");
+  s = s.replace(/sin⁻¹\(/g, "asin(").replace(/cos⁻¹\(/g, "acos(").replace(/tan⁻¹\(/g, "atan(");
+  s = s.replace(/²/g, "^2").replace(/³/g, "^3").replace(/⁻¹/g, "^(-1)");
+  s = s.replace(/π/g, "pi").replace(/×/g, "*").replace(/÷/g, "/").replace(/−/g, "-");
+  s = s.replace(/([0-9.)])(?=(sqrt|cbrt|sin|cos|tan|asin|acos|atan|sinh|cosh|tanh|log|ln|pi|Ans|\())/g, "$1*");
+  s = s.replace(/\)(?=[0-9.])/g, ")*");
+  if (result !== null && result !== undefined && result !== "") s += " = " + result;
+  return s;
+}
+function evaluate(display) {
+  var js = toJS(display);
+  if (!/^[0-9+\-*/()., A-Za-z_$]*$/.test(js)) throw new Error("bad characters");
+  if (/\b(eval|Function|window|document|require|process|globalThis)\b/.test(js)) throw new Error("blocked");
+  var d = state.angle === DEG ? Math.PI / 180 : state.angle === GRAD ? Math.PI / 200 : 1;
+  var code = "var M=Math;" +
+    "var sin=function(x){return M.sin(x*" + d + ");};" +
+    "var cos=function(x){return M.cos(x*" + d + ");};" +
+    "var tan=function(x){return M.tan(x*" + d + ");};" +
+    "var asin=function(x){return M.asin(x)/" + d + ";};" +
+    "var acos=function(x){return M.acos(x)/" + d + ";};" +
+    "var atan=function(x){return M.atan(x)/" + d + ";};" +
+    "var sinh=M.sinh, cosh=M.cosh, tanh=M.tanh;" +
+    "var sqrt=M.sqrt, cbrt=M.cbrt, lg=M.log10, ln=M.log;" +
+    "var PI=M.PI, e=M.E, Ans=" + JSON.stringify(state.ans) + ";" +
+    "var V=" + JSON.stringify(state.vars) + ";" +
+    "var fact=" + fact.toString() + ";" +
+    "return (" + js + ");";
+  var fn = new Function(code);
+  return fn();
+}
+function fmtResult(v) {
+  if (typeof v !== "number" || isNaN(v)) return "Error";
+  if (!isFinite(v)) return v > 0 ? "Infinity" : "-Infinity";
+  var frac = toFraction(v);
+  var dec = Math.abs(v) >= 1e10 || (Math.abs(v) < 1e-6 && v !== 0) ? v.toExponential(8) : String(Math.round(v * 1e12) / 1e12);
+  return frac && frac !== dec ? dec + "  (" + frac + ")" : dec;
+}
+function checkExpr(display) {
+  if (!display) return { status: "empty", msg: "", preview: null };
+  var open = 0, close = 0, i, ch;
+  for (i = 0; i < display.length; i++) { ch = display[i]; if (ch === "(") open++; else if (ch === ")") close++; }
+  if (open > close) return { status: "bad", msg: "Missing )", preview: null };
+  if (close > open) return { status: "bad", msg: "Extra )", preview: null };
+  var last = display[display.length - 1];
+  if (last === "(") return { status: "bad", msg: "Not finished yet", preview: null };
+  if ("+−×÷^".indexOf(last) >= 0) return { status: "bad", msg: "Ends with " + last, preview: null };
+  var v;
+  try { v = evaluate(display); } catch (e) { return { status: "bad", msg: "Can't calculate this yet", preview: null }; }
+  if (typeof v !== "number" || isNaN(v) || !isFinite(v)) return { status: "bad", msg: "Can't calculate this yet", preview: null };
+  return { status: "ok", msg: "", preview: fmtResult(v) };
+}
+if (typeof module !== "undefined") { module.exports = { toJS: toJS, toSMS: toSMS, evaluate: evaluate, fmtResult: fmtResult, checkExpr: checkExpr, state: state, fact: fact, toFraction: toFraction }; }
+
+/* ---------- UI ---------- */
+if (typeof document !== "undefined") {
+  var exprEl = document.getElementById("exprLine");
+  var resEl = document.getElementById("resLine");
+  var modeEl = document.getElementById("modeLine");
+  var flagEl = document.getElementById("flagLine");
+  var smsEl = document.getElementById("smsOut");
+  var hintEl = document.getElementById("smsHint");
+  var toastEl = document.getElementById("toast");
+  var textItEl = document.getElementById("textIt");
+  var lastSms = "";
+
+  // Standalone app only: the "Text it via SMS" button becomes "Share"
+  // (share to WhatsApp or any other app). The Xtra version keeps SMS.
+  // Detected from the page address: the standalone app lives at .../bcm2-calculator/.
+  var shareMode = false;
+  try { shareMode = (typeof location !== "undefined" && location.href && location.href.indexOf("bcm2-calculator") >= 0); } catch (e) { shareMode = false; }
+  function updateTextIt() {
+    if (shareMode) {
+      textItEl.textContent = "SHARE";
+      textItEl.href = "#";
+    } else {
+      textItEl.textContent = "TEXT IT VIA SMS";
+      textItEl.href = lastSms ? "sms:?body=" + encodeURIComponent(lastSms) : "#";
+    }
+  }
+  textItEl.addEventListener("click", function (ev) {
+    if (!shareMode) return;
+    ev.preventDefault();
+    if (!lastSms) { toast("Calculate something first, then share."); return; }
+    if (navigator.share) {
+      navigator.share({ text: lastSms }).catch(function () {});
+    } else if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(lastSms).then(function () { toast("Share is not available here — SMS text copied instead."); }, function () { toast("Share is not available here — select the text manually."); });
+    } else {
+      toast("Share is not available here — select the text manually.");
+    }
+  });
+
+  function toast(msg) { toastEl.textContent = msg; setTimeout(function () { if (toastEl.textContent === msg) toastEl.textContent = ""; }, 2500); }
+  function render() {
+    exprEl.textContent = state.expr || " ";
+    modeEl.textContent = state.angle === DEG ? "DEG" : state.angle === RAD ? "RAD" : "GRAD";
+    var flags = [];
+    if (state.shift) flags.push("SHIFT");
+    if (state.alpha) flags.push("ALPHA");
+    if (state.hyp) flags.push("HYP");
+    if (state.mem !== 0) flags.push("M");
+    flagEl.textContent = flags.join("  ");
+    var chk = checkExpr(state.expr);
+    if (chk.status === "empty") {
+      smsEl.textContent = "(nothing calculated yet)";
+      smsEl.classList.remove("bad");
+      hintEl.textContent = "";
+      lastSms = "";
+      updateTextIt();
+    } else {
+      lastSms = toSMS(state.expr, chk.preview);
+      smsEl.textContent = lastSms;
+      smsEl.classList.toggle("bad", chk.status === "bad");
+      hintEl.textContent = chk.msg;
+      updateTextIt();
+    }
+    document.querySelectorAll("button.key").forEach(function (b) {
+      b.classList.toggle("shift-on", state.shift && b.dataset.key === "SHIFT");
+      b.classList.toggle("alpha-on", state.alpha && b.dataset.key === "ALPHA");
+    });
+  }
+  function insert(t) {
+    if (state.pending) { toast("Press a letter key (ALPHA + 1–6 for A–F)."); return; }
+    if (state.alpha) {
+      var map = { "1": "A", "2": "B", "3": "C", "4": "D", "5": "E", "6": "F" };
+      if (map[t]) { state.expr += map[t]; state.alpha = false; render(); return; }
+      state.alpha = false;
+    }
+    state.expr += t; state.histIdx = -1; render();
+  }
+  function doExe() {
+    if (!state.expr) return;
+    var result;
+    try { result = evaluate(state.expr); } catch (e) { resEl.textContent = "Error"; toast("Could not calculate that. Check brackets."); return; }
+    var shown = fmtResult(result);
+    resEl.textContent = shown;
+    state.ans = result;
+    state.history.push(state.expr);
+    lastSms = toSMS(state.expr, shown);
+    smsEl.textContent = lastSms;
+    updateTextIt();
+  }
+  function clearAll() { state.expr = ""; resEl.textContent = ""; state.shift = false; state.alpha = false; state.hyp = false; state.pending = null; render(); }
+
+  var KEYS = [
+    [ { k: "SHIFT", label: "SHIFT", sub: "", fn: function () { state.shift = !state.shift; render(); } },
+      { k: "MODE", label: "MODE", sub: "", fn: function () { state.angle = (state.angle + 1) % 3; render(); } },
+      { k: "ALPHA", label: "ALPHA", sub: "", fn: function () { state.alpha = !state.alpha; render(); } },
+      { k: "I", label: "I", sub: "FMLA", fn: function () {
+          if (!state.expr) { toast("Type a formula first, then FMLA to save it."); return; }
+          state.formulas.push(state.expr); toast("Formula saved (" + state.formulas.length + ")."); } },
+      { k: "II", label: "II", sub: "Prog", fn: function () {
+          if (!state.formulas.length) { toast("No saved formula. Press FMLA to save one."); return; }
+          state.formulaIdx = (state.formulaIdx + 1) % state.formulas.length;
+          state.expr = state.formulas[state.formulaIdx]; render(); } },
+      { k: "Ans", label: "Ans", sub: "", fn: function () { insert("Ans"); } } ],
+    [ { k: "Kin", label: "Kin", sub: "STO", fn: function () { state.pending = "STO"; toast("STO: now press a letter (ALPHA + 1–6)."); state.shift = false; render(); } },
+      { k: "Kout", label: "Kout", sub: "RCL", fn: function () { state.pending = "RCL"; toast("RCL: now press a letter (ALPHA + 1–6)."); state.shift = false; render(); } },
+      { k: "sqrt", label: "√", sub: "³√", fn: function () { if (state.shift) insert("³√("); else insert("√("); state.shift = false; render(); } },
+      { k: "x2", label: "x²", sub: "x³", fn: function () { insert(state.shift ? "³" : "²"); state.shift = false; render(); } },
+      { k: "pow10", label: "10ˣ", sub: "eˣ", fn: function () { if (state.shift) insert("e^("); else insert("10^("); state.shift = false; render(); } },
+      { k: "log", label: "log", sub: "ln", fn: function () { if (state.shift) insert("ln("); else insert("log("); state.shift = false; render(); } } ],
+    [ { k: "inv", label: "1/x", sub: "x!", fn: function () { insert(state.shift ? "!" : "⁻¹"); state.shift = false; render(); } },
+      { k: "dms", label: "° ' \"", sub: "", fn: function () { insert("°"); } },
+      { k: "hyp", label: "hyp", sub: "", fn: function () { state.hyp = !state.hyp; render(); } },
+      { k: "sin", label: "sin", sub: "sin⁻¹", fn: function () { insert(state.shift ? "sin⁻¹(" : state.hyp ? "sinh(" : "sin("); state.shift = false; state.hyp = false; render(); } },
+      { k: "cos", label: "cos", sub: "cos⁻¹", fn: function () { insert(state.shift ? "cos⁻¹(" : state.hyp ? "cosh(" : "cos("); state.shift = false; state.hyp = false; render(); } },
+      { k: "tan", label: "tan", sub: "tan⁻¹", fn: function () { insert(state.shift ? "tan⁻¹(" : state.hyp ? "tanh(" : "tan("); state.shift = false; state.hyp = false; render(); } } ],
+    [ { k: "neg", label: "+/-", sub: "³√", fn: function () { if (state.shift) insert("³√("); else insert("−"); state.shift = false; render(); } },
+      { k: "ENG", label: "ENG", sub: "←", fn: function () { insert("E"); } },
+      { k: "(", label: "(", sub: "", fn: function () { insert("("); } },
+      { k: ")", label: ")", sub: "", fn: function () { insert(")"); } },
+      { k: "MR", label: "MR", sub: "MC", fn: function () { if (state.shift) { state.mem = 0; toast("M cleared."); state.shift = false; render(); } else { insert(String(Math.round(state.mem * 1e12) / 1e12)); } } },
+      { k: "M+", label: "M+", sub: "M−", fn: function () { state.mem += state.shift ? -state.ans : state.ans; state.shift = false; render(); } } ],
+    [ { k: "7", label: "7", sub: "", cls: "num", fn: function () { insert("7"); } },
+      { k: "8", label: "8", sub: "", cls: "num", fn: function () { insert("8"); } },
+      { k: "9", label: "9", sub: "", cls: "num", fn: function () { insert("9"); } },
+      { k: "C", label: "C", sub: "CLR", cls: "red", fn: function () { if (state.shift) { state.expr = ""; } else { state.expr = state.expr.slice(0, -1); } state.shift = false; render(); } },
+      { k: "AC", label: "AC", sub: "KAC", cls: "red", fn: function () { if (state.shift) { state.vars = { A: 0, B: 0, C: 0, D: 0, E: 0, F: 0 }; toast("K memory cleared."); state.shift = false; render(); } else { clearAll(); } } } ],
+    [ { k: "4", label: "4", sub: "", cls: "num", fn: function () { insert("4"); } },
+      { k: "5", label: "5", sub: "", cls: "num", fn: function () { insert("5"); } },
+      { k: "6", label: "6", sub: "", cls: "num", fn: function () { insert("6"); } },
+      { k: "mul", label: "×", sub: "³√", cls: "op", fn: function () { if (state.shift) insert("³√("); else insert("×"); state.shift = false; render(); } },
+      { k: "div", label: "÷", sub: "^", cls: "op", fn: function () { if (state.shift) insert("^"); else insert("÷"); state.shift = false; render(); } } ],
+    [ { k: "1", label: "1", sub: "", cls: "num", fn: function () { insert("1"); } },
+      { k: "2", label: "2", sub: "", cls: "num", fn: function () { insert("2"); } },
+      { k: "3", label: "3", sub: "", cls: "num", fn: function () { insert("3"); } },
+      { k: "add", label: "+", sub: "", cls: "op", fn: function () { insert("+"); } },
+      { k: "sub", label: "−", sub: "", cls: "op", fn: function () { insert("−"); } } ],
+    [ { k: "0", label: "0", sub: "", cls: "num", fn: function () { insert("0"); } },
+      { k: "dot", label: ".", sub: "", cls: "num", fn: function () { insert("."); } },
+      { k: "EXP", label: "EXP", sub: "π", fn: function () { if (state.shift) insert("π"); else insert("×10^"); state.shift = false; render(); } },
+      { k: "=", label: "=", sub: "", cls: "green", fn: doExe },
+      { k: "RUN", label: "RUN", sub: "REPLAY", fn: function () {
+          if (!state.history.length) { toast("No history yet."); return; }
+          state.histIdx = state.histIdx < 0 ? state.history.length - 1 : (state.histIdx - 1 + state.history.length) % state.history.length;
+          state.expr = state.history[state.histIdx]; render(); } } ]
+  ];
+
+  var keysEl = document.getElementById("keys");
+  KEYS.forEach(function (row) {
+    var r = document.createElement("div");
+    r.className = "krow";
+    row.forEach(function (key) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "key " + (key.cls || "");
+      b.dataset.key = key.k;
+      b.innerHTML = (key.sub ? '<span class="sub' + (key.cls === "red" ? " red" : "") + '">' + key.sub + "</span>" : "") + key.label;
+      b.addEventListener("click", function () {
+        if (state.pending && (key.k === "RCL" || key.k === "SHIFT")) return;
+        if (state.pending) {
+          var letterMap = { "1": "A", "2": "B", "3": "C", "4": "D", "5": "E", "6": "F" };
+          var letter = letterMap[key.k];
+          if (!letter) { toast("Press a letter key (ALPHA + 1–6 for A–F)."); return; }
+          var act = state.pending;
+          state.pending = null; state.alpha = false;
+          if (act === "STO") { state.vars[letter] = state.ans; toast(letter + " = " + fmtResult(state.ans)); }
+          else { insert(String(Math.round(state.vars[letter] * 1e12) / 1e12)); }
+          render(); return;
+        }
+        key.fn();
+      });
+      r.appendChild(b);
+    });
+    keysEl.appendChild(r);
+  });
+
+  document.getElementById("copySms").addEventListener("click", function () {
+    if (!lastSms) { toast("Calculate something first, then copy."); return; }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(lastSms).then(function () { toast("SMS text copied."); }, function () { toast("Copy failed — select the text manually."); });
+    } else { toast("Copy is not available here — select the text manually."); }
+  });
+
+  /* ---------- exam formulas ---------- */
+  var FORMULAS = [
+    { id: "quad", group: "Algebra", title: "Quadratic formula",
+      formula: "x = (−b ± √(b² − 4ac)) ÷ 2a",
+      meaning: "Solves any equation of the form ax² + bx + c = 0. a is the number in front of x², b is the number in front of x, c is the number on its own. The ± means you work it out twice — once with +, once with − — to get two answers.",
+      example: "Solve x² − 5x + 6 = 0. Here a = 1, b = −5, c = 6.",
+      tip: "The √ key opens a bracket. Close it with ) — and close the outer bracket too. That is why you see two )) in a row.",
+      steps: [
+        { label: "Step 1 — discriminant D = b² − 4ac", keys: ["(", "−", "5", ")", "x²", "−", "4", "×", "1", "×", "6", "="], expr: "(−5)²−4×1×6", answer: "1", sms: "(-5)^2-4*1*6 = 1  (1/1)" },
+        { label: "Step 2 — first root x = (−b + √D) ÷ 2a", keys: ["(", "5", "+", "√", "1", ")", ")", "÷", "2", "="], expr: "(5+√(1))÷2", answer: "3", sms: "(5+sqrt(1))/2 = 3  (3/1)" },
+        { label: "Step 3 — second root x = (−b − √D) ÷ 2a", keys: ["(", "5", "−", "√", "1", ")", ")", "÷", "2", "="], expr: "(5−√(1))÷2", answer: "2", sms: "(5-sqrt(1))/2 = 2  (2/1)" }
+      ] },
+    { id: "arith", group: "Algebra", title: "Arithmetic sequence",
+      formula: "nth term = a + (n − 1)d  |  sum = n ÷ 2 × (2a + (n − 1)d)",
+      meaning: "A sequence that goes up (or down) by the same amount each time. a is the first term, d is the step between terms, n is which term you want.",
+      example: "The sequence 3, 7, 11, 15, … Find the 10th term and the sum of the first 10 terms. Here a = 3, d = 4, n = 10.",
+      steps: [
+        { label: "Step 1 — 10th term = a + (n − 1)d", keys: ["3", "+", "(", "1", "0", "−", "1", ")", "×", "4", "="], expr: "3+(10−1)×4", answer: "39", sms: "3+(10-1)*4 = 39  (39/1)" },
+        { label: "Step 2 — sum of the first 10 terms", keys: ["1", "0", "÷", "2", "×", "(", "2", "×", "3", "+", "(", "1", "0", "−", "1", ")", "×", "4", ")", "="], expr: "10÷2×(2×3+(10−1)×4)", answer: "210", sms: "10/2*(2*3+(10-1)*4) = 210  (210/1)" }
+      ] },
+    { id: "geom", group: "Algebra", title: "Geometric sequence",
+      formula: "nth term = a × r^(n − 1)  |  sum = a × (r^n − 1) ÷ (r − 1)",
+      meaning: "A sequence where each term is the last one times the same number. a is the first term, r is the number you multiply by each time, n is which term you want.",
+      example: "The sequence 2, 6, 18, 54, … Find the 5th term and the sum of the first 5 terms. Here a = 2, r = 3, n = 5.",
+      tip: "To type a power like 3^4, press SHIFT then ÷ for the ^ key.",
+      steps: [
+        { label: "Step 1 — 5th term = a × r^(n − 1)", keys: ["2", "×", "3", "SHIFT", "÷", "4", "="], expr: "2×3^4", answer: "162", sms: "2*3^4 = 162  (162/1)" },
+        { label: "Step 2 — sum of the first 5 terms", keys: ["2", "×", "(", "3", "SHIFT", "÷", "5", "−", "1", ")", "÷", "(", "3", "−", "1", ")", "="], expr: "2×(3^5−1)÷(3−1)", answer: "242", sms: "2*(3^5-1)/(3-1) = 242  (242/1)" }
+      ] },
+    { id: "compound", group: "Algebra", title: "Compound interest",
+      formula: "A = P(1 + r)^n",
+      meaning: "Money growing by interest. P is the money you start with, r is the interest rate as a decimal (5% = 0.05), n is the number of years. A is what you have at the end.",
+      example: "$1000 saved at 5% interest per year for 3 years. Here P = 1000, r = 0.05, n = 3.",
+      tip: "To type a power like (1.05)^3, press SHIFT then ÷ for the ^ key.",
+      steps: [
+        { label: "Step 1 — amount after 3 years", keys: ["1", "0", "0", "0", "×", "(", "1", "+", "0", ".", "0", "5", ")", "SHIFT", "÷", "3", "="], expr: "1000×(1+0.05)^3", answer: "1157.625", sms: "1000*(1+0.05)^3 = 1157.625  (9261/8)" }
+      ] },
+    { id: "pythag", group: "Geometry", title: "Pythagoras' theorem",
+      formula: "c = √(a² + b²)",
+      meaning: "In a right-angled triangle, the longest side (c, opposite the right angle) is the square root of the other two sides squared and added.",
+      example: "A right-angled triangle has sides 3 and 4 around the right angle. Find the longest side c.",
+      tip: "The √ key already types the ( for you — just press the numbers, then close it with ) at the end. One bracket is enough.",
+      steps: [
+        { label: "Step 1 — longest side", keys: ["√", "3", "x²", "+", "4", "x²", ")", "="], expr: "√(3²+4²)", answer: "5", sms: "sqrt(3^2+4^2) = 5  (5/1)" }
+      ] },
+    { id: "circle", group: "Geometry", title: "Circle: area and circumference",
+      formula: "Area = πr²  |  Circumference = 2πr",
+      meaning: "r is the radius — the distance from the centre to the edge. π (pi) is about 3.1416.",
+      example: "A circle has radius 7. Find its area and its circumference (the distance around it).",
+      tip: "π is SHIFT then EXP — the EXP key has a small π written above it.",
+      steps: [
+        { label: "Step 1 — area = πr²", keys: ["SHIFT", "EXP", "×", "7", "x²", "="], expr: "π×7²", answer: "153.9380400259", sms: "pi*7^2 = 153.9380400259" },
+        { label: "Step 2 — circumference = 2πr", keys: ["2", "×", "SHIFT", "EXP", "×", "7", "="], expr: "2×π×7", answer: "43.982297150257", sms: "2*pi*7 = 43.982297150257" }
+      ] },
+    { id: "cylinder", group: "Geometry", title: "Cylinder volume",
+      formula: "V = πr²h",
+      meaning: "r is the radius of the round end, h is the height. First work out the area of the round end (πr²), then times the height.",
+      example: "A cylinder has radius 3 and height 10. Find its volume.",
+      tip: "π is SHIFT then EXP — the EXP key has a small π written above it.",
+      steps: [
+        { label: "Step 1 — volume", keys: ["SHIFT", "EXP", "×", "3", "x²", "×", "1", "0", "="], expr: "π×3²×10", answer: "282.743338823081", sms: "pi*3^2*10 = 282.743338823081" }
+      ] },
+    { id: "sphere", group: "Geometry", title: "Sphere volume",
+      formula: "V = 4 ÷ 3 × π × r³",
+      meaning: "r is the radius. r³ means r × r × r — press SHIFT then x² for the ³ key.",
+      example: "A ball (sphere) has radius 3. Find its volume.",
+      tip: "π is SHIFT then EXP. For r³, press SHIFT then x².",
+      steps: [
+        { label: "Step 1 — volume", keys: ["4", "÷", "3", "×", "SHIFT", "EXP", "×", "3", "SHIFT", "x²", "="], expr: "4÷3×π×3³", answer: "113.097335529233", sms: "4/3*pi*3^3 = 113.097335529233" }
+      ] },
+    { id: "sine", group: "Trigonometry", title: "Sine rule",
+      formula: "a ÷ sin A = b ÷ sin B",
+      meaning: "In any triangle, each side divided by the sine of the angle opposite it gives the same number. a is the side opposite angle A, b is the side opposite angle B.",
+      example: "Angle A = 30°, angle B = 45°, side b = 10 (opposite angle B). Find side a (opposite angle A).",
+      tip: "Check the top of the screen says DEG (degrees). If it says RAD, press MODE until it says DEG. The sin key opens a bracket — close it with ) after the angle.",
+      steps: [
+        { label: "Step 1 — side a = b × sin A ÷ sin B", keys: ["1", "0", "×", "sin", "3", "0", ")", "÷", "sin", "4", "5", ")", "="], expr: "10×sin(30)÷sin(45)", answer: "7.071067811865", sms: "10*sin(30)/sin(45) = 7.071067811865" }
+      ] },
+    { id: "cosine", group: "Trigonometry", title: "Cosine rule",
+      formula: "c² = a² + b² − 2ab cos C",
+      meaning: "Finds the third side when you know two sides and the angle between them. C is the angle between sides a and b, c is the side opposite it.",
+      example: "Two sides are 5 and 7, with 60° between them. Find the third side c.",
+      tip: "Check the top of the screen says DEG (degrees). The cos key opens a bracket — close it with ) after the angle.",
+      steps: [
+        { label: "Step 1 — c² = a² + b² − 2ab cos C", keys: ["5", "x²", "+", "7", "x²", "−", "2", "×", "5", "×", "7", "×", "cos", "6", "0", ")", "="], expr: "5²+7²−2×5×7×cos(60)", answer: "39", sms: "5^2+7^2-2*5*7*cos(60) = 39  (39/1)" },
+        { label: "Step 2 — c = √39", keys: ["√", "3", "9", ")", "="], expr: "√(39)", answer: "6.244997998398", sms: "sqrt(39) = 6.244997998398" }
+      ] },
+    { id: "triarea", group: "Trigonometry", title: "Area of a triangle",
+      formula: "Area = ½ × a × b × sin C",
+      meaning: "a and b are two sides, C is the angle between them. ½ means half — divide by 2 at the end.",
+      example: "Two sides are 8 and 10, with 30° between them. Find the area.",
+      tip: "Check the top of the screen says DEG (degrees). The sin key opens a bracket — close it with ) after the angle.",
+      steps: [
+        { label: "Step 1 — area", keys: ["8", "×", "1", "0", "×", "sin", "3", "0", ")", "÷", "2", "="], expr: "8×10×sin(30)÷2", answer: "20", sms: "8*10*sin(30)/2 = 20  (20/1)" }
+      ] },
+    { id: "mean", group: "Statistics", title: "Mean (average)",
+      formula: "Mean = (add them all up) ÷ (how many there are)",
+      meaning: "Add up all the numbers, then divide by how many numbers there are.",
+      example: "Five marks: 4, 7, 9, 12, 8. Find the mean.",
+      steps: [
+        { label: "Step 1 — mean", keys: ["(", "4", "+", "7", "+", "9", "+", "1", "2", "+", "8", ")", "÷", "5", "="], expr: "(4+7+9+12+8)÷5", answer: "8", sms: "(4+7+9+12+8)/5 = 8  (8/1)" }
+      ] }
+  ];
+
+  var pickEl = document.getElementById("formulaPick");
+  var cardEl = document.getElementById("formulaCard");
+  var fGroups = {};
+  FORMULAS.forEach(function (f) { (fGroups[f.group] = fGroups[f.group] || []).push(f); });
+  Object.keys(fGroups).forEach(function (g) {
+    var og = document.createElement("optgroup");
+    og.label = g;
+    fGroups[g].forEach(function (f) {
+      var o = document.createElement("option");
+      o.value = f.id;
+      o.textContent = f.title;
+      og.appendChild(o);
+    });
+    pickEl.appendChild(og);
+  });
+  function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+  function showFormula(id) {
+    var f = null;
+    FORMULAS.forEach(function (x) { if (x.id === id) f = x; });
+    if (!f) { cardEl.innerHTML = ""; return; }
+    var h = '<div class="fcard"><h3>' + esc(f.title) + '</h3>';
+    h += '<div class="fformula">' + esc(f.formula) + '</div>';
+    h += '<p>' + esc(f.meaning) + '</p>';
+    h += '<p><b>Worked example:</b> ' + esc(f.example) + '</p>';
+    if (f.tip) h += '<p class="ftip">' + esc(f.tip) + '</p>';
+    f.steps.forEach(function (st) {
+      h += '<div class="fstep"><div class="flabel">' + esc(st.label) + '</div><div class="fkeys">';
+      st.keys.forEach(function (k) {
+        var cls = k === "SHIFT" ? "fkey shift" : k === "=" ? "fkey eq" : "fkey";
+        h += '<span class="' + cls + '">' + esc(k) + '</span>';
+      });
+      h += '</div><div class="fans">Answer: <b>' + esc(st.answer) + '</b></div>';
+      h += '<div class="fsms">' + esc(st.sms) + '</div>';
+      h += '<button type="button" class="tryit" data-expr="' + esc(st.expr) + '">TRY IT — LOAD INTO CALCULATOR</button></div>';
+    });
+    h += '</div>';
+    cardEl.innerHTML = h;
+  }
+  function loadFormula(expr) {
+    state.expr = expr;
+    resEl.textContent = "";
+    state.shift = false; state.alpha = false; state.hyp = false; state.pending = null;
+    render();
+    toast("Loaded into the calculator — press = for the answer.");
+    var calc = document.querySelector(".calc");
+    if (calc && calc.scrollIntoView) calc.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  pickEl.addEventListener("change", function () { showFormula(pickEl.value); });
+  cardEl.addEventListener("click", function (ev) {
+    var b = ev.target;
+    if (!b || b.className !== "tryit") return;
+    loadFormula(b.getAttribute("data-expr"));
+  });
+  showFormula(FORMULAS[0].id);
+  if (typeof module !== "undefined") { module.exports.FORMULAS = FORMULAS; module.exports.showFormula = showFormula; module.exports.loadFormula = loadFormula; }
+
+  render();
+}
+</script>
+<!-- Standalone PWA only: registers the service worker. Not part of the Xtra calculator merge. -->
+<script>
+if ("serviceWorker" in navigator) { window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js"); }); }
+</script>
+</body>
+</html>
