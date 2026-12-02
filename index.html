@@ -68,6 +68,9 @@
   .fstep button.tryit { width: 100%; border: 2px solid #1c1c1c; background: #1c1c1c; color: #f4f4f4; font-family: inherit; font-size: 11px; padding: 7px 4px; cursor: pointer; box-shadow: 2px 2px 0 #646464; }
   .fstep button.tryit:active { transform: translate(2px, 2px); box-shadow: none; }
   .ftip { font-size: 10px; color: #646464; line-height: 1.6; margin: 0 0 8px; }
+  .fvars { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 11px; font-weight: 700; margin: 0 0 8px; }
+  .fvars label { font-weight: 400; }
+  .fvar { width: 64px; font-family: inherit; font-size: 12px; border: 2px solid #1c1c1c; background: #f4f4f4; padding: 4px 6px; }
 </style>
 </head>
 <body>
@@ -382,154 +385,293 @@ if (typeof document !== "undefined") {
   });
 
   /* ---------- exam formulas ---------- */
+  // ---- Live formula cards: turn a display expression into key presses ----
+  // Each function key (sin, log, √, …) types its opening bracket itself,
+  // so the "(" after it is not a separate press.
+  function keysForExpr(expr) {
+    var keys = [];
+    var i = 0;
+    var funcs = [
+      ["sin⁻¹(", ["SHIFT", "sin"]], ["cos⁻¹(", ["SHIFT", "cos"]], ["tan⁻¹(", ["SHIFT", "tan"]],
+      ["sinh(", ["hyp", "sin"]], ["cosh(", ["hyp", "cos"]], ["tanh(", ["hyp", "tan"]],
+      ["sin(", ["sin"]], ["cos(", ["cos"]], ["tan(", ["tan"]],
+      ["log(", ["log"]], ["ln(", ["SHIFT", "log"]],
+      ["10^(", ["10ˣ"]], ["e^(", ["SHIFT", "10ˣ"]],
+      ["³√(", ["SHIFT", "√"]], ["√(", ["√"]],
+      ["⁻¹", ["1/x"]],
+      ["Ans", ["Ans"]]
+    ];
+    while (i < expr.length) {
+      var matched = false;
+      for (var f = 0; f < funcs.length; f++) {
+        var tok = funcs[f][0];
+        if (expr.substr(i, tok.length) === tok) {
+          keys.push.apply(keys, funcs[f][1]);
+          i += tok.length;
+          matched = true;
+          break;
+        }
+      }
+      if (matched) continue;
+      var ch = expr[i];
+      if (ch === "²") { keys.push("x²"); i++; }
+      else if (ch === "³") { keys.push("SHIFT", "x²"); i++; }
+      else if (ch === "^") { keys.push("SHIFT", "÷"); i++; }
+      else if (ch === "π") { keys.push("SHIFT", "EXP"); i++; }
+      else if (ch === "!") { keys.push("SHIFT", "1/x"); i++; }
+      else { keys.push(ch); i++; }
+    }
+    keys.push("=");
+    return keys;
+  }
+  // Format a number the way it appears in an expression (display minus).
+  function dnum(x) { return String(Math.round(x * 1e12) / 1e12).replace(/-/g, "−"); }
+  // Wrap a number in brackets when it is negative.
+  function par(x) { return x < 0 ? "(" + dnum(x) + ")" : dnum(x); }
+  // Build a card's steps from its current numbers. Each step definition
+  // gives the label and a function that returns the display expression;
+  // the keys, answer and SMS text are worked out from that expression.
+  function buildSteps(card, vars) {
+    var v = {};
+    card.vars.forEach(function (d) { v[d.key] = (vars && vars[d.key] !== undefined) ? vars[d.key] : d.value; });
+    if (card.derive) { var dv = card.derive(v); for (var k in dv) v[k] = dv[k]; }
+    return card.stepDefs.map(function (sd) {
+      var expr = sd.exprFn(v);
+      var full = fmtResult(evaluate(expr));
+      return { label: sd.labelFn ? sd.labelFn(v) : sd.label, keys: keysForExpr(expr), expr: expr, answer: full.split("  (")[0], sms: toSMS(expr, full) };
+    });
+  }
+
   var FORMULAS = [
     { id: "quad", group: "Algebra", title: "Quadratic formula",
       formula: "x = (−b ± √(b² − 4ac)) ÷ 2a",
       meaning: "Solves any equation of the form ax² + bx + c = 0. a is the number in front of x², b is the number in front of x, c is the number on its own. The ± means you work it out twice — once with +, once with − — to get two answers.",
       example: "Solve x² − 5x + 6 = 0. Here a = 1, b = −5, c = 6.",
       tip: "The √ key opens a bracket. Close it with ) — and close the outer bracket too. That is why you see two )) in a row.",
-      steps: [
-        { label: "Step 1 — discriminant D = b² − 4ac", keys: ["(", "−", "5", ")", "x²", "−", "4", "×", "1", "×", "6", "="], expr: "(−5)²−4×1×6", answer: "1", sms: "(-5)^2-4*1*6 = 1  (1/1)" },
-        { label: "Step 2 — first root x = (−b + √D) ÷ 2a", keys: ["(", "5", "+", "√", "1", ")", ")", "÷", "2", "="], expr: "(5+√(1))÷2", answer: "3", sms: "(5+sqrt(1))/2 = 3  (3/1)" },
-        { label: "Step 3 — second root x = (−b − √D) ÷ 2a", keys: ["(", "5", "−", "√", "1", ")", ")", "÷", "2", "="], expr: "(5−√(1))÷2", answer: "2", sms: "(5-sqrt(1))/2 = 2  (2/1)" }
+      vars: [
+        { key: "a", label: "a", value: 1 },
+        { key: "b", label: "b", value: -5 },
+        { key: "c", label: "c", value: 6 }
+      ],
+      derive: function (v) { return { D: v.b * v.b - 4 * v.a * v.c, negb: -v.b }; },
+      stepDefs: [
+        { label: "Step 1 — discriminant D = b² − 4ac", exprFn: function (v) { return par(v.b) + "²−4×" + dnum(v.a) + "×" + dnum(v.c); } },
+        { label: "Step 2 — first root x = (−b + √D) ÷ 2a", exprFn: function (v) { return "(" + dnum(v.negb) + "+√(" + dnum(v.D) + "))÷" + (v.a === 1 ? "2" : "(2×" + dnum(v.a) + ")"); } },
+        { label: "Step 3 — second root x = (−b − √D) ÷ 2a", exprFn: function (v) { return "(" + dnum(v.negb) + "−√(" + dnum(v.D) + "))÷" + (v.a === 1 ? "2" : "(2×" + dnum(v.a) + ")"); } }
       ] },
     { id: "arith", group: "Algebra", title: "Arithmetic sequence",
       formula: "nth term = a + (n − 1)d  |  sum = n ÷ 2 × (2a + (n − 1)d)",
       meaning: "A sequence that goes up (or down) by the same amount each time. a is the first term, d is the step between terms, n is which term you want.",
       example: "The sequence 3, 7, 11, 15, … Find the 10th term and the sum of the first 10 terms. Here a = 3, d = 4, n = 10.",
-      steps: [
-        { label: "Step 1 — 10th term = a + (n − 1)d", keys: ["3", "+", "(", "1", "0", "−", "1", ")", "×", "4", "="], expr: "3+(10−1)×4", answer: "39", sms: "3+(10-1)*4 = 39  (39/1)" },
-        { label: "Step 2 — sum of the first 10 terms", keys: ["1", "0", "÷", "2", "×", "(", "2", "×", "3", "+", "(", "1", "0", "−", "1", ")", "×", "4", ")", "="], expr: "10÷2×(2×3+(10−1)×4)", answer: "210", sms: "10/2*(2*3+(10-1)*4) = 210  (210/1)" }
+      vars: [
+        { key: "a", label: "a", value: 3 },
+        { key: "d", label: "d", value: 4 },
+        { key: "n", label: "n", value: 10 }
+      ],
+      stepDefs: [
+        { labelFn: function (v) { return "Step 1 — " + dnum(v.n) + "th term = a + (n − 1)d"; }, exprFn: function (v) { return dnum(v.a) + "+(" + dnum(v.n) + "−1)×" + dnum(v.d); } },
+        { labelFn: function (v) { return "Step 2 — sum of the first " + dnum(v.n) + " terms"; }, exprFn: function (v) { return dnum(v.n) + "÷2×(2×" + dnum(v.a) + "+(" + dnum(v.n) + "−1)×" + dnum(v.d) + ")"; } }
       ] },
     { id: "geom", group: "Algebra", title: "Geometric sequence",
       formula: "nth term = a × r^(n − 1)  |  sum = a × (r^n − 1) ÷ (r − 1)",
       meaning: "A sequence where each term is the last one times the same number. a is the first term, r is the number you multiply by each time, n is which term you want.",
       example: "The sequence 2, 6, 18, 54, … Find the 5th term and the sum of the first 5 terms. Here a = 2, r = 3, n = 5.",
       tip: "To type a power like 3^4, press SHIFT then ÷ for the ^ key.",
-      steps: [
-        { label: "Step 1 — 5th term = a × r^(n − 1)", keys: ["2", "×", "3", "SHIFT", "÷", "4", "="], expr: "2×3^4", answer: "162", sms: "2*3^4 = 162  (162/1)" },
-        { label: "Step 2 — sum of the first 5 terms", keys: ["2", "×", "(", "3", "SHIFT", "÷", "5", "−", "1", ")", "÷", "(", "3", "−", "1", ")", "="], expr: "2×(3^5−1)÷(3−1)", answer: "242", sms: "2*(3^5-1)/(3-1) = 242  (242/1)" }
+      vars: [
+        { key: "a", label: "a", value: 2 },
+        { key: "r", label: "r", value: 3 },
+        { key: "n", label: "n", value: 5 }
+      ],
+      stepDefs: [
+        { labelFn: function (v) { return "Step 1 — " + dnum(v.n) + "th term = a × r^(n − 1)"; }, exprFn: function (v) { return dnum(v.a) + "×" + dnum(v.r) + "^" + dnum(v.n - 1); } },
+        { labelFn: function (v) { return "Step 2 — sum of the first " + dnum(v.n) + " terms"; }, exprFn: function (v) { return dnum(v.a) + "×(" + dnum(v.r) + "^" + dnum(v.n) + "−1)÷(" + dnum(v.r) + "−1)"; } }
       ] },
     { id: "compound", group: "Algebra", title: "Compound interest",
       formula: "A = P(1 + r)^n",
       meaning: "Money growing by interest. P is the money you start with, r is the interest rate as a decimal (5% = 0.05), n is the number of years. A is what you have at the end.",
       example: "$1000 saved at 5% interest per year for 3 years. Here P = 1000, r = 0.05, n = 3.",
       tip: "To type a power like (1.05)^3, press SHIFT then ÷ for the ^ key.",
-      steps: [
-        { label: "Step 1 — amount after 3 years", keys: ["1", "0", "0", "0", "×", "(", "1", "+", "0", ".", "0", "5", ")", "SHIFT", "÷", "3", "="], expr: "1000×(1+0.05)^3", answer: "1157.625", sms: "1000*(1+0.05)^3 = 1157.625  (9261/8)" }
+      vars: [
+        { key: "P", label: "P", value: 1000 },
+        { key: "r", label: "r", value: 0.05 },
+        { key: "n", label: "n", value: 3 }
+      ],
+      stepDefs: [
+        { labelFn: function (v) { return "Step 1 — amount after " + dnum(v.n) + " years"; }, exprFn: function (v) { return dnum(v.P) + "×(1+" + dnum(v.r) + ")^" + dnum(v.n); } }
       ] },
     { id: "pythag", group: "Geometry", title: "Pythagoras' theorem",
       formula: "c = √(a² + b²)",
       meaning: "In a right-angled triangle, the longest side (c, opposite the right angle) is the square root of the other two sides squared and added.",
       example: "A right-angled triangle has sides 3 and 4 around the right angle. Find the longest side c.",
       tip: "The √ key already types the ( for you — just press the numbers, then close it with ) at the end. One bracket is enough.",
-      steps: [
-        { label: "Step 1 — longest side", keys: ["√", "3", "x²", "+", "4", "x²", ")", "="], expr: "√(3²+4²)", answer: "5", sms: "sqrt(3^2+4^2) = 5  (5/1)" }
+      vars: [
+        { key: "a", label: "a", value: 3 },
+        { key: "b", label: "b", value: 4 }
+      ],
+      stepDefs: [
+        { label: "Step 1 — longest side", exprFn: function (v) { return "√(" + dnum(v.a) + "²+" + dnum(v.b) + "²)"; } }
       ] },
     { id: "circle", group: "Geometry", title: "Circle: area and circumference",
       formula: "Area = πr²  |  Circumference = 2πr",
       meaning: "r is the radius — the distance from the centre to the edge. π (pi) is about 3.1416.",
       example: "A circle has radius 7. Find its area and its circumference (the distance around it).",
       tip: "π is SHIFT then EXP — the EXP key has a small π written above it.",
-      steps: [
-        { label: "Step 1 — area = πr²", keys: ["SHIFT", "EXP", "×", "7", "x²", "="], expr: "π×7²", answer: "153.9380400259", sms: "pi*7^2 = 153.9380400259" },
-        { label: "Step 2 — circumference = 2πr", keys: ["2", "×", "SHIFT", "EXP", "×", "7", "="], expr: "2×π×7", answer: "43.982297150257", sms: "2*pi*7 = 43.982297150257" }
+      vars: [
+        { key: "r", label: "r", value: 7 }
+      ],
+      stepDefs: [
+        { label: "Step 1 — area = πr²", exprFn: function (v) { return "π×" + dnum(v.r) + "²"; } },
+        { label: "Step 2 — circumference = 2πr", exprFn: function (v) { return "2×π×" + dnum(v.r); } }
       ] },
     { id: "cylinder", group: "Geometry", title: "Cylinder volume",
       formula: "V = πr²h",
       meaning: "r is the radius of the round end, h is the height. First work out the area of the round end (πr²), then times the height.",
       example: "A cylinder has radius 3 and height 10. Find its volume.",
       tip: "π is SHIFT then EXP — the EXP key has a small π written above it.",
-      steps: [
-        { label: "Step 1 — volume", keys: ["SHIFT", "EXP", "×", "3", "x²", "×", "1", "0", "="], expr: "π×3²×10", answer: "282.743338823081", sms: "pi*3^2*10 = 282.743338823081" }
+      vars: [
+        { key: "r", label: "r", value: 3 },
+        { key: "h", label: "h", value: 10 }
+      ],
+      stepDefs: [
+        { label: "Step 1 — volume", exprFn: function (v) { return "π×" + dnum(v.r) + "²×" + dnum(v.h); } }
       ] },
     { id: "sphere", group: "Geometry", title: "Sphere volume",
       formula: "V = 4 ÷ 3 × π × r³",
       meaning: "r is the radius. r³ means r × r × r — press SHIFT then x² for the ³ key.",
       example: "A ball (sphere) has radius 3. Find its volume.",
       tip: "π is SHIFT then EXP. For r³, press SHIFT then x².",
-      steps: [
-        { label: "Step 1 — volume", keys: ["4", "÷", "3", "×", "SHIFT", "EXP", "×", "3", "SHIFT", "x²", "="], expr: "4÷3×π×3³", answer: "113.097335529233", sms: "4/3*pi*3^3 = 113.097335529233" }
+      vars: [
+        { key: "r", label: "r", value: 3 }
+      ],
+      stepDefs: [
+        { label: "Step 1 — volume", exprFn: function (v) { return "4÷3×π×" + dnum(v.r) + "³"; } }
       ] },
     { id: "sine", group: "Trigonometry", title: "Sine rule",
       formula: "a ÷ sin A = b ÷ sin B",
       meaning: "In any triangle, each side divided by the sine of the angle opposite it gives the same number. a is the side opposite angle A, b is the side opposite angle B.",
       example: "Angle A = 30°, angle B = 45°, side b = 10 (opposite angle B). Find side a (opposite angle A).",
       tip: "Check the top of the screen says DEG (degrees). If it says RAD, press MODE until it says DEG. The sin key opens a bracket — close it with ) after the angle.",
-      steps: [
-        { label: "Step 1 — side a = b × sin A ÷ sin B", keys: ["1", "0", "×", "sin", "3", "0", ")", "÷", "sin", "4", "5", ")", "="], expr: "10×sin(30)÷sin(45)", answer: "7.071067811865", sms: "10*sin(30)/sin(45) = 7.071067811865" }
+      vars: [
+        { key: "A", label: "A", value: 30 },
+        { key: "B", label: "B", value: 45 },
+        { key: "b", label: "b", value: 10 }
+      ],
+      stepDefs: [
+        { label: "Step 1 — side a = b × sin A ÷ sin B", exprFn: function (v) { return dnum(v.b) + "×sin(" + dnum(v.A) + ")÷sin(" + dnum(v.B) + ")"; } }
       ] },
     { id: "cosine", group: "Trigonometry", title: "Cosine rule",
       formula: "c² = a² + b² − 2ab cos C",
       meaning: "Finds the third side when you know two sides and the angle between them. C is the angle between sides a and b, c is the side opposite it.",
       example: "Two sides are 5 and 7, with 60° between them. Find the third side c.",
       tip: "Check the top of the screen says DEG (degrees). The cos key opens a bracket — close it with ) after the angle.",
-      steps: [
-        { label: "Step 1 — c² = a² + b² − 2ab cos C", keys: ["5", "x²", "+", "7", "x²", "−", "2", "×", "5", "×", "7", "×", "cos", "6", "0", ")", "="], expr: "5²+7²−2×5×7×cos(60)", answer: "39", sms: "5^2+7^2-2*5*7*cos(60) = 39  (39/1)" },
-        { label: "Step 2 — c = √39", keys: ["√", "3", "9", ")", "="], expr: "√(39)", answer: "6.244997998398", sms: "sqrt(39) = 6.244997998398" }
+      vars: [
+        { key: "a", label: "a", value: 5 },
+        { key: "b", label: "b", value: 7 },
+        { key: "C", label: "C", value: 60 }
+      ],
+      derive: function (v) { return { c2: v.a * v.a + v.b * v.b - 2 * v.a * v.b * Math.cos(v.C * Math.PI / 180) }; },
+      stepDefs: [
+        { label: "Step 1 — c² = a² + b² − 2ab cos C", exprFn: function (v) { return dnum(v.a) + "²+" + dnum(v.b) + "²−2×" + dnum(v.a) + "×" + dnum(v.b) + "×cos(" + dnum(v.C) + ")"; } },
+        { labelFn: function (v) { return "Step 2 — c = √" + dnum(v.c2); }, exprFn: function (v) { return "√(" + dnum(v.c2) + ")"; } }
       ] },
     { id: "triarea", group: "Trigonometry", title: "Area of a triangle",
       formula: "Area = ½ × a × b × sin C",
       meaning: "a and b are two sides, C is the angle between them. ½ means half — divide by 2 at the end.",
       example: "Two sides are 8 and 10, with 30° between them. Find the area.",
       tip: "Check the top of the screen says DEG (degrees). The sin key opens a bracket — close it with ) after the angle.",
-      steps: [
-        { label: "Step 1 — area", keys: ["8", "×", "1", "0", "×", "sin", "3", "0", ")", "÷", "2", "="], expr: "8×10×sin(30)÷2", answer: "20", sms: "8*10*sin(30)/2 = 20  (20/1)" }
+      vars: [
+        { key: "a", label: "a", value: 8 },
+        { key: "b", label: "b", value: 10 },
+        { key: "C", label: "C", value: 30 }
+      ],
+      stepDefs: [
+        { label: "Step 1 — area", exprFn: function (v) { return dnum(v.a) + "×" + dnum(v.b) + "×sin(" + dnum(v.C) + ")÷2"; } }
       ] },
     { id: "mean", group: "Statistics", title: "Mean (average)",
       formula: "Mean = (add them all up) ÷ (how many there are)",
       meaning: "Add up all the numbers, then divide by how many numbers there are.",
       example: "Five marks: 4, 7, 9, 12, 8. Find the mean.",
-      steps: [
-        { label: "Step 1 — mean", keys: ["(", "4", "+", "7", "+", "9", "+", "1", "2", "+", "8", ")", "÷", "5", "="], expr: "(4+7+9+12+8)÷5", answer: "8", sms: "(4+7+9+12+8)/5 = 8  (8/1)" }
+      vars: [
+        { key: "n1", label: "1st", value: 4 },
+        { key: "n2", label: "2nd", value: 7 },
+        { key: "n3", label: "3rd", value: 9 },
+        { key: "n4", label: "4th", value: 12 },
+        { key: "n5", label: "5th", value: 8 }
+      ],
+      stepDefs: [
+        { label: "Step 1 — mean", exprFn: function (v) { return "(" + dnum(v.n1) + "+" + dnum(v.n2) + "+" + dnum(v.n3) + "+" + dnum(v.n4) + "+" + dnum(v.n5) + ")÷5"; } }
       ] },
     { id: "log-what", group: "Logarithms", title: "What is a log?",
       formula: "log(1000) = 3  |  log asks: 10 to what power?",
       meaning: "log is a question: 10 to what power gives this number? log(1000) = 3 because 10 × 10 × 10 = 1000. The log key on this calculator is log base 10 — it counts how many 10s you multiply together.",
       example: "Find log(1000), log(100) and log(10).",
       tip: "The log key opens a bracket — close it with ) after the number. If the number is a power of 10, the answer is just the number of zeros.",
-      steps: [
-        { label: "Step 1 — log(1000)", keys: ["log", "1", "0", "0", "0", ")", "="], expr: "log(1000)", answer: "3", sms: "log(1000) = 3  (3/1)" },
-        { label: "Step 2 — log(100)", keys: ["log", "1", "0", "0", ")", "="], expr: "log(100)", answer: "2", sms: "log(100) = 2  (2/1)" },
-        { label: "Step 3 — log(10)", keys: ["log", "1", "0", ")", "="], expr: "log(10)", answer: "1", sms: "log(10) = 1  (1/1)" }
+      vars: [
+        { key: "x1", label: "number 1", value: 1000 },
+        { key: "x2", label: "number 2", value: 100 },
+        { key: "x3", label: "number 3", value: 10 }
+      ],
+      stepDefs: [
+        { labelFn: function (v) { return "Step 1 — log(" + dnum(v.x1) + ")"; }, exprFn: function (v) { return "log(" + dnum(v.x1) + ")"; } },
+        { labelFn: function (v) { return "Step 2 — log(" + dnum(v.x2) + ")"; }, exprFn: function (v) { return "log(" + dnum(v.x2) + ")"; } },
+        { labelFn: function (v) { return "Step 3 — log(" + dnum(v.x3) + ")"; }, exprFn: function (v) { return "log(" + dnum(v.x3) + ")"; } }
       ] },
     { id: "log-laws", group: "Logarithms", title: "Log laws — log 2 and log 3",
       formula: "log(a × b) = log a + log b  |  log(a ÷ b) = log a − log b  |  log(a^n) = n × log a",
       meaning: "In the exam they often give you log 2 = 0.3010 and log 3 = 0.4771, then ask for log 6, log 12 or log 8. You do not need a new log — you build the answer from the two logs you already know. Log of a multiply becomes a plus; log of a power becomes a times.",
       example: "Given log 2 = 0.3010 and log 3 = 0.4771, find log 6, log 12 and log 8.",
       tip: "The exam rounds answers to 4 decimal places: log 6 = 0.7781, log 12 = 1.0792, log 8 = 0.9031. The calculator shows more digits — the first 4 are the same.",
-      steps: [
-        { label: "Step 1 — log 6 = log 2 + log 3", keys: ["log", "2", ")", "+", "log", "3", ")", "="], expr: "log(2)+log(3)", answer: "0.778151250384", sms: "log(2)+log(3) = 0.778151250384" },
-        { label: "Step 2 — log 12 = log 3 + 2 × log 2", keys: ["log", "3", ")", "+", "2", "×", "log", "2", ")", "="], expr: "log(3)+2×log(2)", answer: "1.079181246048", sms: "log(3)+2*log(2) = 1.079181246048" },
-        { label: "Step 3 — log 8 = 3 × log 2", keys: ["3", "×", "log", "2", ")", "="], expr: "3×log(2)", answer: "0.903089986992", sms: "3*log(2) = 0.903089986992" }
+      vars: [
+        { key: "a", label: "a", value: 2 },
+        { key: "b", label: "b", value: 3 }
+      ],
+      stepDefs: [
+        { labelFn: function (v) { return "Step 1 — log " + dnum(v.a * v.b) + " = log " + dnum(v.a) + " + log " + dnum(v.b); }, exprFn: function (v) { return "log(" + dnum(v.a) + ")+log(" + dnum(v.b) + ")"; } },
+        { labelFn: function (v) { return "Step 2 — log " + dnum(v.b * v.a * v.a) + " = log " + dnum(v.b) + " + 2 × log " + dnum(v.a); }, exprFn: function (v) { return "log(" + dnum(v.b) + ")+2×log(" + dnum(v.a) + ")"; } },
+        { labelFn: function (v) { return "Step 3 — log " + dnum(v.a * v.a * v.a) + " = 3 × log " + dnum(v.a); }, exprFn: function (v) { return "3×log(" + dnum(v.a) + ")"; } }
       ] },
     { id: "log-solve", group: "Logarithms", title: "Solving with logs — find the power",
       formula: "2^x = 32  →  x = log(32) ÷ log(2)",
       meaning: "When the unknown x is a power (up in the air), take the log of both sides. The power comes down in front of the log, and then it is just a division. This works for any base: x = log(number) ÷ log(base).",
       example: "Solve 2^x = 32. (You can guess x = 5, but logs show the working.)",
       tip: "For 3^x = 81, it is the same idea: x = log(81) ÷ log(3) = 4.",
-      steps: [
-        { label: "Step 1 — x = log(32) ÷ log(2)", keys: ["log", "3", "2", ")", "÷", "log", "2", ")", "="], expr: "log(32)÷log(2)", answer: "5", sms: "log(32)/log(2) = 5  (5/1)" },
-        { label: "Step 2 — check: 2^5 = 32", keys: ["2", "SHIFT", "÷", "5", "="], expr: "2^5", answer: "32", sms: "2^5 = 32  (32/1)" }
+      vars: [
+        { key: "base", label: "base", value: 2 },
+        { key: "num", label: "number", value: 32 }
+      ],
+      derive: function (v) { return { x: Math.log(v.num) / Math.log(v.base) }; },
+      stepDefs: [
+        { labelFn: function (v) { return "Step 1 — x = log(" + dnum(v.num) + ") ÷ log(" + dnum(v.base) + ")"; }, exprFn: function (v) { return "log(" + dnum(v.num) + ")÷log(" + dnum(v.base) + ")"; } },
+        { labelFn: function (v) { return "Step 2 — check: " + dnum(v.base) + "^" + dnum(v.x) + " = " + dnum(v.num); }, exprFn: function (v) { return dnum(v.base) + "^" + dnum(v.x); } }
       ] },
     { id: "cows-chickens", group: "Fun puzzles", title: "Cows and chickens (heads and legs)",
       formula: "Cows = (legs − 2 × heads) ÷ 2  |  Chickens = heads − cows",
       meaning: "Count heads first, then legs. A chicken has 2 legs and a cow has 4 legs. Every animal has at least 2 legs, so take 2 legs off each head first — the legs left over belong to cows, 2 extra legs each.",
       example: "10 animals have 28 legs altogether. How many cows and how many chickens?",
       tip: "Work out the cows first, then the chickens are just what is left.",
-      steps: [
-        { label: "Step 1 — cows = (legs − 2 × heads) ÷ 2", keys: ["(", "2", "8", "−", "2", "×", "1", "0", ")", "÷", "2", "="], expr: "(28−2×10)÷2", answer: "4", sms: "(28-2*10)/2 = 4  (4/1)" },
-        { label: "Step 2 — chickens = heads − cows", keys: ["1", "0", "−", "4", "="], expr: "10−4", answer: "6", sms: "10-4 = 6  (6/1)" }
+      vars: [
+        { key: "heads", label: "heads", value: 10 },
+        { key: "legs", label: "legs", value: 28 }
+      ],
+      derive: function (v) { return { cows: (v.legs - 2 * v.heads) / 2 }; },
+      stepDefs: [
+        { label: "Step 1 — cows = (legs − 2 × heads) ÷ 2", exprFn: function (v) { return "(" + dnum(v.legs) + "−2×" + dnum(v.heads) + ")÷2"; } },
+        { label: "Step 2 — chickens = heads − cows", exprFn: function (v) { return dnum(v.heads) + "−" + dnum(v.cows); } }
       ] },
     { id: "sibling-age", group: "Fun puzzles", title: "Sibling age gap",
       formula: "Age gap = older − younger  |  it never changes",
       meaning: "The age gap between two people never changes — both of them get one year older every year. When the older one is twice as old as the younger one, the younger one's age is exactly the gap.",
       example: "Tom is 12 and his sister is 4. In how many years will Tom be twice as old as his sister?",
       tip: "First find the gap. That gap is also the sister's age on the day Tom is twice as old as her.",
-      steps: [
-        { label: "Step 1 — age gap now", keys: ["1", "2", "−", "4", "="], expr: "12−4", answer: "8", sms: "12-4 = 8  (8/1)" },
-        { label: "Step 2 — years to wait = gap − sister's age now", keys: ["8", "−", "4", "="], expr: "8−4", answer: "4", sms: "8-4 = 4  (4/1)" },
-        { label: "Step 3 — check: in 4 years Tom is 16 and his sister is 8", keys: ["1", "6", "÷", "8", "="], expr: "16÷8", answer: "2", sms: "16/8 = 2  (2/1)" }
+      vars: [
+        { key: "older", label: "older", value: 12 },
+        { key: "younger", label: "younger", value: 4 }
+      ],
+      derive: function (v) { return { gap: v.older - v.younger, wait: v.older - v.younger - v.younger }; },
+      stepDefs: [
+        { label: "Step 1 — age gap now", exprFn: function (v) { return dnum(v.older) + "−" + dnum(v.younger); } },
+        { label: "Step 2 — years to wait = gap − sister's age now", exprFn: function (v) { return dnum(v.gap) + "−" + dnum(v.younger); } },
+        { labelFn: function (v) { return "Step 3 — check: in " + dnum(v.wait) + " years Tom is " + dnum(v.older + v.wait) + " and his sister is " + dnum(v.gap); }, exprFn: function (v) { return dnum(v.older + v.wait) + "÷" + dnum(v.gap); } }
       ] }
   ];
 
@@ -549,24 +691,46 @@ if (typeof document !== "undefined") {
     pickEl.appendChild(og);
   });
   function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+  // Per-card live state: the current numbers, whether they were changed
+  // from the worked example, and which steps have had their answer
+  // revealed by TRY IT. Changing a number updates the keys and the
+  // expression, but hides the answers until that step is pressed.
+  var formulaState = {};
+  function formulaVars(f) {
+    if (!formulaState[f.id]) {
+      var v = {};
+      f.vars.forEach(function (d) { v[d.key] = d.value; });
+      formulaState[f.id] = { vars: v, edited: false, revealed: {} };
+    }
+    return formulaState[f.id];
+  }
   function showFormula(id) {
     var f = null;
     FORMULAS.forEach(function (x) { if (x.id === id) f = x; });
     if (!f) { cardEl.innerHTML = ""; return; }
+    var st = formulaVars(f);
+    var steps = buildSteps(f, st.vars);
     var h = '<div class="fcard"><h3>' + esc(f.title) + '</h3>';
     h += '<div class="fformula">' + esc(f.formula) + '</div>';
     h += '<p>' + esc(f.meaning) + '</p>';
     h += '<p><b>Worked example:</b> ' + esc(f.example) + '</p>';
     if (f.tip) h += '<p class="ftip">' + esc(f.tip) + '</p>';
-    f.steps.forEach(function (st) {
-      h += '<div class="fstep"><div class="flabel">' + esc(st.label) + '</div><div class="fkeys">';
-      st.keys.forEach(function (k) {
+    h += '<div class="fvars">Change the numbers: ';
+    f.vars.forEach(function (d) {
+      h += '<label>' + esc(d.label) + ' <input type="number" step="any" class="fvar" data-var="' + esc(d.key) + '" value="' + esc(String(st.vars[d.key])) + '"></label>';
+    });
+    h += '</div>';
+    h += '<p class="ftip">Change a number and the keys update — but the answers stay hidden until you press TRY IT for that step.</p>';
+    steps.forEach(function (s, i) {
+      var shown = !st.edited || st.revealed[i];
+      h += '<div class="fstep"><div class="flabel">' + esc(s.label) + '</div><div class="fkeys">';
+      s.keys.forEach(function (k) {
         var cls = k === "SHIFT" ? "fkey shift" : k === "=" ? "fkey eq" : "fkey";
         h += '<span class="' + cls + '">' + esc(k) + '</span>';
       });
-      h += '</div><div class="fans">Answer: <b>' + esc(st.answer) + '</b></div>';
-      h += '<div class="fsms">' + esc(st.sms) + '</div>';
-      h += '<button type="button" class="tryit" data-expr="' + esc(st.expr) + '">TRY IT — LOAD INTO CALCULATOR</button></div>';
+      h += '</div><div class="fans">Answer: <b>' + (shown ? esc(s.answer) : "?") + '</b></div>';
+      h += '<div class="fsms">' + esc(shown ? s.sms : toSMS(s.expr, "?")) + '</div>';
+      h += '<button type="button" class="tryit" data-expr="' + esc(s.expr) + '" data-step="' + i + '">TRY IT — LOAD INTO CALCULATOR</button></div>';
     });
     h += '</div>';
     cardEl.innerHTML = h;
@@ -584,10 +748,31 @@ if (typeof document !== "undefined") {
   cardEl.addEventListener("click", function (ev) {
     var b = ev.target;
     if (!b || b.className !== "tryit") return;
+    var f = null;
+    FORMULAS.forEach(function (x) { if (x.id === pickEl.value) f = x; });
     loadFormula(b.getAttribute("data-expr"));
+    if (f) {
+      var st = formulaVars(f);
+      st.revealed[b.getAttribute("data-step")] = true;
+      showFormula(f.id);
+    }
+  });
+  cardEl.addEventListener("change", function (ev) {
+    var inp = ev.target;
+    if (!inp || inp.className !== "fvar") return;
+    var f = null;
+    FORMULAS.forEach(function (x) { if (x.id === pickEl.value) f = x; });
+    if (!f) return;
+    var st = formulaVars(f);
+    var val = parseFloat(inp.value);
+    if (isNaN(val)) { inp.value = String(st.vars[inp.getAttribute("data-var")]); return; }
+    st.vars[inp.getAttribute("data-var")] = val;
+    st.edited = true;
+    st.revealed = {};
+    showFormula(f.id);
   });
   showFormula(FORMULAS[0].id);
-  if (typeof module !== "undefined") { module.exports.FORMULAS = FORMULAS; module.exports.showFormula = showFormula; module.exports.loadFormula = loadFormula; }
+  if (typeof module !== "undefined") { module.exports.FORMULAS = FORMULAS; module.exports.showFormula = showFormula; module.exports.loadFormula = loadFormula; module.exports.buildSteps = buildSteps; module.exports.keysForExpr = keysForExpr; module.exports.dnum = dnum; module.exports.par = par; }
 
   render();
 }
