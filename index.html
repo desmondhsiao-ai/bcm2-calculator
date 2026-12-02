@@ -483,6 +483,35 @@ if (typeof document !== "undefined") {
       steps: [
         { label: "Step 1 — mean", keys: ["(", "4", "+", "7", "+", "9", "+", "1", "2", "+", "8", ")", "÷", "5", "="], expr: "(4+7+9+12+8)÷5", answer: "8", sms: "(4+7+9+12+8)/5 = 8  (8/1)" }
       ] },
+    { id: "log-what", group: "Logarithms", title: "What is a log?",
+      formula: "log(1000) = 3  |  log asks: 10 to what power?",
+      meaning: "log is a question: 10 to what power gives this number? log(1000) = 3 because 10 × 10 × 10 = 1000. The log key on this calculator is log base 10 — it counts how many 10s you multiply together.",
+      example: "Find log(1000), log(100) and log(10).",
+      tip: "The log key opens a bracket — close it with ) after the number. If the number is a power of 10, the answer is just the number of zeros.",
+      steps: [
+        { label: "Step 1 — log(1000)", keys: ["log", "1", "0", "0", "0", ")", "="], expr: "log(1000)", answer: "3", sms: "log(1000) = 3  (3/1)" },
+        { label: "Step 2 — log(100)", keys: ["log", "1", "0", "0", ")", "="], expr: "log(100)", answer: "2", sms: "log(100) = 2  (2/1)" },
+        { label: "Step 3 — log(10)", keys: ["log", "1", "0", ")", "="], expr: "log(10)", answer: "1", sms: "log(10) = 1  (1/1)" }
+      ] },
+    { id: "log-laws", group: "Logarithms", title: "Log laws — log 2 and log 3",
+      formula: "log(a × b) = log a + log b  |  log(a ÷ b) = log a − log b  |  log(a^n) = n × log a",
+      meaning: "In the exam they often give you log 2 = 0.3010 and log 3 = 0.4771, then ask for log 6, log 12 or log 8. You do not need a new log — you build the answer from the two logs you already know. Log of a multiply becomes a plus; log of a power becomes a times.",
+      example: "Given log 2 = 0.3010 and log 3 = 0.4771, find log 6, log 12 and log 8.",
+      tip: "The exam rounds answers to 4 decimal places: log 6 = 0.7781, log 12 = 1.0792, log 8 = 0.9031. The calculator shows more digits — the first 4 are the same.",
+      steps: [
+        { label: "Step 1 — log 6 = log 2 + log 3", keys: ["log", "2", ")", "+", "log", "3", ")", "="], expr: "log(2)+log(3)", answer: "0.778151250384", sms: "log(2)+log(3) = 0.778151250384" },
+        { label: "Step 2 — log 12 = log 3 + 2 × log 2", keys: ["log", "3", ")", "+", "2", "×", "log", "2", ")", "="], expr: "log(3)+2×log(2)", answer: "1.079181246048", sms: "log(3)+2*log(2) = 1.079181246048" },
+        { label: "Step 3 — log 8 = 3 × log 2", keys: ["3", "×", "log", "2", ")", "="], expr: "3×log(2)", answer: "0.903089986992", sms: "3*log(2) = 0.903089986992" }
+      ] },
+    { id: "log-solve", group: "Logarithms", title: "Solving with logs — find the power",
+      formula: "2^x = 32  →  x = log(32) ÷ log(2)",
+      meaning: "When the unknown x is a power (up in the air), take the log of both sides. The power comes down in front of the log, and then it is just a division. This works for any base: x = log(number) ÷ log(base).",
+      example: "Solve 2^x = 32. (You can guess x = 5, but logs show the working.)",
+      tip: "For 3^x = 81, it is the same idea: x = log(81) ÷ log(3) = 4.",
+      steps: [
+        { label: "Step 1 — x = log(32) ÷ log(2)", keys: ["log", "3", "2", ")", "÷", "log", "2", ")", "="], expr: "log(32)÷log(2)", answer: "5", sms: "log(32)/log(2) = 5  (5/1)" },
+        { label: "Step 2 — check: 2^5 = 32", keys: ["2", "SHIFT", "÷", "5", "="], expr: "2^5", answer: "32", sms: "2^5 = 32  (32/1)" }
+      ] },
     { id: "cows-chickens", group: "Fun puzzles", title: "Cows and chickens (heads and legs)",
       formula: "Cows = (legs − 2 × heads) ÷ 2  |  Chickens = heads − cows",
       meaning: "Count heads first, then legs. A chicken has 2 legs and a cow has 4 legs. Every animal has at least 2 legs, so take 2 legs off each head first — the legs left over belong to cows, 2 extra legs each.",
