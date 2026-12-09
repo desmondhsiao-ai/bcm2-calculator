@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<!--
+  BCM2 Scientifictional Calculator — splash screen.
+  Copyright (c) 2026 Desmond Hsiao. Licensed under the MIT License. See LICENSE for details.
+  Why this page exists: on a cold start the service worker may not be running
+  yet, so the browser asks for the home page straight from a dead network and
+  the 3-second timeout inside the service worker never gets a chance to help.
+  This tiny page loads instantly even with no data, probes for the latest
+  version for 2.5 seconds, jumps to the home page when it loads, and falls
+  back to the saved offline version when it does not.
+-->
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BCM2 Scientifictional Calculator</title>
+<meta name="theme-color" content="#1c1c1c">
+<style>
+  /* Same greyscale + typewriter style as the calculator */
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Courier New", Courier, monospace; background: #e2e2e2; color: #1c1c1c; padding: 12px 0; }
+  .wrap { width: min(90vw, 331px); margin: 0 auto; text-align: center; }
+  .card { background: #f4f4f4; border: 3px solid #1c1c1c; box-shadow: 4px 4px 0 #1c1c1c; padding: 24px 16px 20px; margin-top: 20vh; }
+  .card img { width: 96px; height: 96px; image-rendering: pixelated; }
+  h1 { font-size: 13px; letter-spacing: 1px; margin: 14px 0 4px; }
+  .sub { font-size: 10px; color: #646464; margin: 0 0 16px; }
+  .bar { height: 12px; border: 2px solid #1c1c1c; background: #e2e2e2; overflow: hidden; margin: 0 0 12px; }
+  .bar i { display: block; height: 100%; width: 40%; background: #1c1c1c; animation: slide 1s linear infinite; }
+  @keyframes slide { from { margin-left: -40%; } to { margin-left: 100%; } }
+  #status { font-size: 11px; line-height: 1.6; min-height: 34px; margin: 0 0 12px; }
+  #offlineBtn { border: 2px solid #1c1c1c; background: #1c1c1c; color: #f4f4f4; font-family: inherit; font-size: 12px; font-weight: 700; padding: 10px 14px; cursor: pointer; }
+  #offlineBtn[hidden] { display: none; }
+  .hint { font-size: 9px; color: #646464; margin: 12px 0 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <img src="icon-192.png" alt="BCM2 logo">
+    <h1>BCM2 SCIENTIFICTIONAL CALCULATOR</h1>
+    <p class="sub">SCIENTIFIC &middot; FICTIONAL &middot; OFFLINE-READY</p>
+    <div class="bar" aria-hidden="true"><i></i></div>
+    <p id="status">Loading the latest version&hellip;</p>
+    <button id="offlineBtn" type="button" hidden>OPEN OFFLINE VERSION</button>
+    <p class="hint" id="hint" hidden>No connection. Opening the saved offline version in 3 seconds &mdash; or tap the button above.</p>
+  </div>
+</div>
+<script>
+"use strict";
+var PROBE_MS = 2500;  // how long to wait for the latest version
+var AUTO_MS = 3000;   // no input for this long -> open the offline version
+var done = false, autoTimer = null;
+function go(url) { if (!done) { done = true; location.replace(url); } }
+function showOffline() {
+  document.getElementById("status").textContent = "No connection — the saved offline version is ready.";
+  document.getElementById("offlineBtn").hidden = false;
+  document.getElementById("hint").hidden = false;
+  autoTimer = setTimeout(function () { go("index.html?offline=1"); }, AUTO_MS);
+}
+document.getElementById("offlineBtn").addEventListener("click", function () {
+  if (autoTimer) clearTimeout(autoTimer);
+  go("index.html?offline=1");
+});
+// Probe for the latest home page, bypassing the cache. If it loads in
+// time, jump straight to it; if not, fall back to the offline version.
+var probe = fetch("index.html", { cache: "no-store" }).then(function (r) {
+  if (!r.ok) throw new Error("bad status " + r.status);
+  return r.text();
+});
+var timeout = new Promise(function (_, reject) {
+  setTimeout(function () { reject(new Error("probe timed out")); }, PROBE_MS);
+});
+Promise.race([probe, timeout]).then(function () {
+  go("index.html");
+}).catch(showOffline);
+</script>
+</body>
+</html>
