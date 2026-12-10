@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<!--
+  BCM2 Scientifictional Calculator — splash screen.
+  Copyright (c) 2026 Desmond Hsiao. Licensed under the MIT License. See LICENSE for details.
+  Why this page exists: on a cold start the service worker may not be running
+  yet, so the browser asks for the home page straight from a dead network and
+  the 3-second timeout inside the service worker never gets a chance to help.
+  This tiny page loads instantly even with no data, probes for the latest
+  version for 2.5 seconds, and jumps to the home page when it loads.
+  If the probe fails, the offline fallback does NOT navigate: it reads the
+  saved copy of index.html straight from the cache with the Cache API and
+  draws it in place with document.write — no network, no service worker, so
+  it works even when a navigation would hang on dead data (same method as
+  BCM2 Xtra, fixed after the Tesco Wigan dead-zone test on 2026-12-10).
+  Only if there is no saved copy does it navigate to index.html?offline=1.
+-->
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BCM2 Scientifictional Calculator</title>
+<meta name="theme-color" content="#1c1c1c">
+<style>
+  /* Same greyscale + typewriter style as the calculator */
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Courier New", Courier, monospace; background: #e2e2e2; color: #1c1c1c; padding: 12px 0; }
+  .wrap { width: min(90vw, 331px); margin: 0 auto; text-align: center; }
+  .card { background: #f4f4f4; border: 3px solid #1c1c1c; box-shadow: 4px 4px 0 #1c1c1c; padding: 24px 16px 20px; margin-top: 20vh; }
+  .card img { width: 96px; height: 96px; image-rendering: pixelated; }
+  h1 { font-size: 13px; letter-spacing: 1px; margin: 14px 0 4px; }
+  .sub { font-size: 10px; color: #646464; margin: 0 0 16px; }
+  .bar { height: 12px; border: 2px solid #1c1c1c; background: #e2e2e2; overflow: hidden; margin: 0 0 12px; }
+  .bar i { display: block; height: 100%; width: 40%; background: #1c1c1c; animation: slide 1s linear infinite; }
+  @keyframes slide { from { margin-left: -40%; } to { margin-left: 100%; } }
+  #status { font-size: 11px; line-height: 1.6; min-height: 34px; margin: 0 0 12px; }
+  #offlineBtn { border: 2px solid #1c1c1c; background: #1c1c1c; color: #f4f4f4; font-family: inherit; font-size: 12px; font-weight: 700; padding: 10px 14px; cursor: pointer; }
+  #offlineBtn[hidden] { display: none; }
+  .hint { font-size: 9px; color: #646464; margin: 12px 0 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <img src="icon-192.png" alt="BCM2 logo">
+    <h1>BCM2 SCIENTIFICTIONAL CALCULATOR</h1>
+    <p class="sub">SCIENTIFIC &middot; FICTIONAL &middot; OFFLINE-READY</p>
+    <div class="bar" id="loadbar" aria-hidden="true"><i></i></div>
+    <p id="status">Loading the latest version&hellip;</p>
+    <button id="offlineBtn" type="button" hidden>OPEN OFFLINE VERSION</button>
+    <p class="hint" id="hint" hidden>No connection. Opening the saved offline version in 3 seconds &mdash; or tap the button above.</p>
+  </div>
+</div>
+<script>
+"use strict";
+(function () {
+  // Probe deadline is just under the service worker's 3000 ms race, so on a
+  // dead connection this page's fallback takes over instead of the worker
+  // serving the cached page and starting a second wait.
+  var PROBE_MS = 2500;
+  var AUTO_JUMP_MS = 3000;
+  var MAIN = "./index.html";
+  var OFFLINE = "./index.html?offline=1";
+  var statusEl = document.getElementById("status");
+  var bar = document.getElementById("loadbar");
+  var btn = document.getElementById("offlineBtn");
+  var hint = document.getElementById("hint");
+  var jumped = false;
+
+  function go(url) {
+    if (jumped) return;
+    jumped = true;
+    window.location.replace(url);
+  }
+
+  // Open the saved offline version. First try to render the copy already on
+  // this device, straight from the cache — no network, no service worker, so
+  // it works even when a navigation would hang on dead data. Only if there is
+  // no saved copy do we navigate and let the worker or the network try.
+  async function goOffline() {
+    if (jumped) return;
+    jumped = true;
+    statusEl.textContent = "Opening the saved offline version…";
+    try {
+      if ("caches" in window) {
+        var res = await caches.match("./index.html", { ignoreSearch: true });
+        if (res) {
+          var html = await res.text();
+          if (html && html.indexOf("<html") >= 0) {
+            document.open();
+            document.write(html);
+            document.close();
+            return;
+          }
+        }
+      }
+    } catch (e) { /* fall through to the navigation */ }
+    window.location.replace(OFFLINE);
+  }
+
+  // Try the latest version, with a hard deadline. This timeout lives in this
+  // page's own script, which is already running, so it fires even on a cold
+  // launch when the service worker is not up yet.
+  var ctrl = ("AbortController" in window) ? new AbortController() : null;
+  var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, PROBE_MS);
+  var opts = { cache: "no-cache" };
+  if (ctrl) opts.signal = ctrl.signal;
+  fetch(MAIN, opts).then(function (res) {
+    clearTimeout(timer);
+    if (res && res.ok) { go(MAIN); return; }
+    showFallback();
+  }).catch(function () {
+    clearTimeout(timer);
+    showFallback();
+  });
+
+  // Fallback: offer the saved offline version by hand, and auto-open it
+  // after 3 seconds with no input (double safety).
+  function showFallback() {
+    bar.style.display = "none";
+    statusEl.textContent = "No connection — the saved offline version is ready.";
+    var left = Math.round(AUTO_JUMP_MS / 1000);
+    hint.textContent = "Opening the saved offline version in " + left + "… — or tap the button above.";
+    btn.hidden = false;
+    hint.hidden = false;
+    var iv = setInterval(function () {
+      left -= 1;
+      if (left <= 0) {
+        clearInterval(iv);
+        goOffline();
+        return;
+      }
+      hint.textContent = "Opening the saved offline version in " + left + "… — or tap the button above.";
+    }, 1000);
+    btn.addEventListener("click", function () {
+      clearInterval(iv);
+      goOffline();
+    });
+  }
+})();
+</script>
+</body>
+</html>
